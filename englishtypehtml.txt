@@ -1,0 +1,680 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>英打旋風 | Typing Whirlwind</title>
+  <style>
+    :root {
+      --bg-color: #f8fafc;
+      --card-bg: #ffffff;
+      --text-main: #1e293b;
+      --text-muted: #64748b;
+      --accent: #2563eb;
+      --accent-hover: #1d4ed8;
+      --border: #e2e8f0;
+      --danger: #ef4444;
+      --success: #10b981;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans TC", sans-serif;
+    }
+
+    body {
+      background-color: var(--bg-color);
+      color: var(--text-main);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-height: 100vh;
+      padding: 24px 16px;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 720px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    /* 頁首區塊 */
+    header {
+      text-align: center;
+    }
+
+    header .badge {
+      display: inline-block;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--accent);
+      background: #eff6ff;
+      padding: 4px 12px;
+      border-radius: 999px;
+      margin-bottom: 8px;
+      letter-spacing: 0.5px;
+    }
+
+    header h1 {
+      font-size: 28px;
+      font-weight: 700;
+      letter-spacing: -0.5px;
+    }
+
+    header p {
+      color: var(--text-muted);
+      font-size: 14px;
+      margin-top: 4px;
+    }
+
+    /* 數據儀表板（調整為 5 欄以容納剩餘時間） */
+    .stats-bar {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 10px;
+      background: var(--card-bg);
+      padding: 16px 12px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.03);
+    }
+
+    @media (max-width: 540px) {
+      .stats-bar {
+        grid-template-columns: repeat(3, 1fr);
+      }
+    }
+
+    .stat-item {
+      text-align: center;
+    }
+
+    .stat-label {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+    }
+
+    .stat-value {
+      font-size: 20px;
+      font-weight: 700;
+      color: var(--text-main);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .stat-value.danger {
+      color: var(--danger);
+    }
+
+    /* 遊戲主畫布區 */
+    .game-wrapper {
+      position: relative;
+      width: 100%;
+      height: 440px;
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      overflow: hidden;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.04);
+    }
+
+    #game-area {
+      position: relative;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* 底部警戒線 */
+    .danger-line {
+      position: absolute;
+      bottom: 36px;
+      left: 0;
+      width: 100%;
+      border-bottom: 1px dashed #cbd5e1;
+      pointer-events: none;
+    }
+
+    .danger-line span {
+      position: absolute;
+      right: 12px;
+      bottom: 4px;
+      font-size: 11px;
+      color: #94a3b8;
+    }
+
+    /* 掉落的字母 / 單字物件 */
+    .falling-item {
+      position: absolute;
+      transform: translateX(-50%);
+      padding: 6px 14px;
+      background: #f1f5f9;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: 1px;
+      color: var(--text-main);
+      user-select: none;
+      transition: border-color 0.15s, background-color 0.15s;
+      white-space: nowrap;
+    }
+
+    .falling-item.active-target {
+      background: #eff6ff;
+      border-color: var(--accent);
+      box-shadow: 0 2px 8px rgba(37, 99, 235, 0.15);
+      z-index: 5;
+    }
+
+    .falling-item .typed {
+      color: var(--accent);
+    }
+
+    /* 堆積在底部的失敗字母 */
+    .fallen-pile {
+      position: absolute;
+      bottom: 6px;
+      left: 12px;
+      right: 12px;
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      pointer-events: none;
+    }
+
+    .fallen-badge {
+      font-size: 11px;
+      padding: 2px 6px;
+      background: #fee2e2;
+      color: var(--danger);
+      border-radius: 4px;
+      font-weight: 600;
+    }
+
+    /* 覆蓋層 (開始畫面 / Game Over) */
+    .overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(255, 255, 255, 0.94);
+      backdrop-filter: blur(4px);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      text-align: center;
+      z-index: 10;
+    }
+
+    .overlay.hidden {
+      display: none;
+    }
+
+    .overlay h2 {
+      font-size: 22px;
+      margin-bottom: 8px;
+    }
+
+    .overlay p {
+      font-size: 14px;
+      color: var(--text-muted);
+      max-width: 400px;
+      line-height: 1.5;
+      margin-bottom: 20px;
+    }
+
+    /* 模式選擇按鈕 */
+    .mode-group {
+      display: flex;
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+
+    .mode-btn {
+      padding: 12px 20px;
+      border: 1.5px solid var(--border);
+      background: #fff;
+      border-radius: 10px;
+      cursor: pointer;
+      text-align: left;
+      transition: all 0.15s;
+      min-width: 140px;
+    }
+
+    .mode-btn.selected {
+      border-color: var(--accent);
+      background: #eff6ff;
+    }
+
+    .mode-btn strong {
+      display: block;
+      font-size: 15px;
+      color: var(--text-main);
+    }
+
+    .mode-btn span {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .primary-btn {
+      padding: 12px 32px;
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: 10px;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+
+    .primary-btn:hover {
+      background: var(--accent-hover);
+    }
+
+    .result-grid {
+      display: flex;
+      gap: 24px;
+      margin-bottom: 24px;
+    }
+
+    .result-grid div strong {
+      display: block;
+      font-size: 24px;
+      color: var(--accent);
+    }
+
+    .result-grid div span {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    /* 玩法說明卡片 */
+    .instructions {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px 22px;
+      font-size: 14px;
+    }
+
+    .instructions h3 {
+      font-size: 15px;
+      margin-bottom: 10px;
+    }
+
+    .instructions ul {
+      padding-left: 18px;
+      color: var(--text-muted);
+      line-height: 1.7;
+    }
+
+    footer {
+      text-align: center;
+      font-size: 12px;
+      color: #94a3b8;
+      margin-top: 8px;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="container">
+    <header>
+      <div class="badge">TYPING WHIRLWIND</div>
+      <h1>英打旋風</h1>
+      <p>限時 60 秒，精準輸入，守住你的打字防線</p>
+    </header>
+
+    <!-- 狀態儀表板 -->
+    <div class="stats-bar">
+      <div class="stat-item">
+        <div class="stat-label">剩餘時間</div>
+        <div class="stat-value" id="time-display">60s</div>
+      </div>
+      <div class="stat-item">
+        <div class="stat-label">目前分數</div>
+        <div class="stat-value" id="score-display">0</div>
+      </div>
+      <div class="stat-item">
+        <div class="stat-label">目前等級</div>
+        <div class="stat-value" id="level-display">Lv.1</div>
+      </div>
+      <div class="stat-item">
+        <div class="stat-label">掉落累積</div>
+        <div class="stat-value" id="missed-display">0 / 10</div>
+      </div>
+      <div class="stat-item">
+        <div class="stat-label">本機最高分</div>
+        <div class="stat-value" id="highscore-display">0</div>
+      </div>
+    </div>
+
+    <!-- 遊戲主畫面 -->
+    <div class="game-wrapper">
+      <div id="game-area">
+        <div class="danger-line"><span>警戒底線</span></div>
+        <div class="fallen-pile" id="fallen-pile"></div>
+      </div>
+
+      <!-- 開始畫面 -->
+      <div class="overlay" id="start-overlay">
+        <h2>選擇挑戰模式</h2>
+        <p>每局限時 60 秒，大小寫視為相同。若有重複字母或相同開頭單字，系統會優先鎖定位置最低的目標。</p>
+        <div class="mode-group">
+          <button class="mode-btn selected" id="btn-easy" onclick="selectMode('easy')">
+            <strong>簡單版</strong>
+            <span>單純 A–Z 字母練習</span>
+          </button>
+          <button class="mode-btn" id="btn-hard" onclick="selectMode('hard')">
+            <strong>困難版</strong>
+            <span>完整英文單字挑戰</span>
+          </button>
+        </div>
+        <button class="primary-btn" onclick="startGame()">開始遊戲</button>
+      </div>
+
+      <!-- 結束畫面 -->
+      <div class="overlay hidden" id="gameover-overlay">
+        <h2 id="gameover-title">時間到！挑戰完成</h2>
+        <p id="gameover-desc">60 秒計時結束，來看看你的打字成績！</p>
+        <div class="result-grid">
+          <div>
+            <strong id="final-score">0</strong>
+            <span>本局分數</span>
+          </div>
+          <div>
+            <strong id="final-level">Lv.1</strong>
+            <span>最高等級</span>
+          </div>
+          <div>
+            <strong id="final-mode">簡單版</strong>
+            <span>挑戰模式</span>
+          </div>
+        </div>
+        <button class="primary-btn" onclick="startGame()">再玩一次</button>
+      </div>
+    </div>
+
+    <!-- 玩法說明 -->
+    <div class="instructions">
+      <h3>玩法說明</h3>
+      <ul>
+        <li><strong>時間限制：</strong>每局共 <strong>60 秒</strong>，時間歸零即結算總分。</li>
+        <li><strong>簡單版：</strong>畫面上方會隨機落下 A–Z 單一字母，直接按下鍵盤對應按鍵即可消滅。</li>
+        <li><strong>困難版：</strong>畫面會落下常見英文單字，依序輸入單字的所有字母（已輸入部分會變色標記），完整輸入即可消滅。</li>
+        <li><strong>升級與失敗條件：</strong>每擊中 1 個目標得 1 分，每 5 分提升 1 級；若未擊中並掉過警戒底線滿 10 個，則會提前結束本局。</li>
+      </ul>
+    </div>
+
+    <footer>
+      英打旋風 · 最高分紀錄僅儲存在本機瀏覽器中
+    </footer>
+  </div>
+
+  <script>
+    // 困難版單字庫
+    const WORD_LIST = [
+      "APPLE", "BEACH", "BRAIN", "CLOUD", "DANCE", "EARTH", "FOCUS", "GREEN",
+      "HAPPY", "IMAGE", "JUICE", "LIGHT", "MAGIC", "MUSIC", "NIGHT", "OCEAN",
+      "PEACE", "POWER", "QUICK", "RIVER", "SMILE", "SPACE", "START", "STUDY",
+      "SWEET", "TABLE", "THINK", "TRAIN", "WATER", "WORLD", "WRITE", "YOUTH",
+      "DESIGN", "SYSTEM", "MARKET", "FUTURE", "WINDOW", "CODING", "SIMPLE", "ACTION"
+    ];
+
+    const GAME_DURATION = 60; // 遊戲時間限制（秒）
+
+    let currentMode = 'easy'; // 'easy' | 'hard'
+    let isPlaying = false;
+    let score = 0;
+    let level = 1;
+    let missed = 0;
+    let timeLeft = GAME_DURATION;
+    let highScore = Number(localStorage.getItem('typing_whirlwind_high') || 0);
+
+    let activeItems = [];
+    let lockedItem = null;
+    let lastSpawnTime = 0;
+    let lastFrameTime = 0;
+    let animationId = null;
+    let timerId = null;
+
+    const gameArea = document.getElementById('game-area');
+    const timeDisplay = document.getElementById('time-display');
+    const scoreDisplay = document.getElementById('score-display');
+    const levelDisplay = document.getElementById('level-display');
+    const missedDisplay = document.getElementById('missed-display');
+    const highScoreDisplay = document.getElementById('highscore-display');
+    const fallenPile = document.getElementById('fallen-pile');
+
+    highScoreDisplay.textContent = highScore;
+
+    function selectMode(mode) {
+      currentMode = mode;
+      document.getElementById('btn-easy').classList.toggle('selected', mode === 'easy');
+      document.getElementById('btn-hard').classList.toggle('selected', mode === 'hard');
+    }
+
+    function startGame() {
+      // 清除舊計時器與動畫
+      clearInterval(timerId);
+      cancelAnimationFrame(animationId);
+
+      // 重置狀態
+      score = 0;
+      level = 1;
+      missed = 0;
+      timeLeft = GAME_DURATION;
+      lockedItem = null;
+      activeItems.forEach(item => item.el.remove());
+      activeItems = [];
+      fallenPile.innerHTML = '';
+
+      updateUI();
+
+      document.getElementById('start-overlay').classList.add('hidden');
+      document.getElementById('gameover-overlay').classList.add('hidden');
+
+      isPlaying = true;
+      lastSpawnTime = performance.now();
+      lastFrameTime = performance.now();
+
+      // 啟動 1 秒倒數計時器
+      timerId = setInterval(() => {
+        if (!isPlaying) return;
+        timeLeft--;
+        updateUI();
+        if (timeLeft <= 0) {
+          endGame('timeout');
+        }
+      }, 1000);
+
+      spawnItem();
+      animationId = requestAnimationFrame(gameLoop);
+    }
+
+    function updateUI() {
+      timeDisplay.textContent = `${timeLeft}s`;
+      timeDisplay.classList.toggle('danger', timeLeft <= 10);
+
+      scoreDisplay.textContent = score;
+      levelDisplay.textContent = `Lv.${level}`;
+      missedDisplay.textContent = `${missed} / 10`;
+      missedDisplay.classList.toggle('danger', missed >= 7);
+
+      if (score > highScore) {
+        highScore = score;
+        localStorage.setItem('typing_whirlwind_high', highScore);
+        highScoreDisplay.textContent = highScore;
+      }
+    }
+
+    function getRandomText() {
+      if (currentMode === 'easy') {
+        const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+        return chars[Math.floor(Math.random() * chars.length)];
+      } else {
+        return WORD_LIST[Math.floor(Math.random() * WORD_LIST.length)];
+      }
+    }
+
+    function spawnItem() {
+      const text = getRandomText();
+      const el = document.createElement('div');
+      el.className = 'falling-item';
+      el.textContent = text;
+
+      const areaWidth = gameArea.clientWidth;
+      const margin = currentMode === 'easy' ? 40 : 75;
+      const x = Math.random() * (areaWidth - margin * 2) + margin;
+
+      el.style.left = `${x}px`;
+      el.style.top = `-36px`;
+      gameArea.appendChild(el);
+
+      activeItems.push({
+        text: text,
+        typedIndex: 0,
+        x: x,
+        y: -36,
+        el: el
+      });
+    }
+
+    function gameLoop(timestamp) {
+      if (!isPlaying) return;
+
+      const deltaTime = (timestamp - lastFrameTime) / 1000;
+      lastFrameTime = timestamp;
+
+      const baseSpeed = currentMode === 'easy' ? 55 : 38;
+      const speed = baseSpeed + (level - 1) * 14;
+
+      const baseInterval = currentMode === 'easy' ? 1600 : 2500;
+      const spawnInterval = Math.max(550, baseInterval - (level - 1) * 160);
+
+      if (timestamp - lastSpawnTime > spawnInterval) {
+        spawnItem();
+        lastSpawnTime = timestamp;
+      }
+
+      const limitY = gameArea.clientHeight - 72;
+
+      for (let i = activeItems.length - 1; i >= 0; i--) {
+        const item = activeItems[i];
+        item.y += speed * deltaTime;
+        item.el.style.top = `${item.y}px`;
+
+        if (item.y >= limitY) {
+          if (lockedItem === item) lockedItem = null;
+          item.el.remove();
+          activeItems.splice(i, 1);
+
+          const badge = document.createElement('span');
+          badge.className = 'fallen-badge';
+          badge.textContent = item.text;
+          fallenPile.appendChild(badge);
+
+          missed++;
+          updateUI();
+
+          if (missed >= 10) {
+            endGame('breach');
+            return;
+          }
+        }
+      }
+
+      animationId = requestAnimationFrame(gameLoop);
+    }
+
+    function renderItemText(item) {
+      const typedPart = item.text.slice(0, item.typedIndex);
+      const remainPart = item.text.slice(item.typedIndex);
+      item.el.innerHTML = `<span class="typed">${typedPart}</span>${remainPart}`;
+    }
+
+    function destroyItem(item) {
+      const index = activeItems.indexOf(item);
+      if (index > -1) {
+        activeItems.splice(index, 1);
+      }
+      if (lockedItem === item) {
+        lockedItem = null;
+      }
+      item.el.remove();
+
+      score++;
+      level = Math.floor(score / 5) + 1;
+      updateUI();
+    }
+
+    window.addEventListener('keydown', (e) => {
+      if (!isPlaying) return;
+
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const key = e.key.toUpperCase();
+      if (!/^[A-Z]$/.test(key)) return;
+
+      if (currentMode === 'easy') {
+        const candidates = activeItems.filter(item => item.text === key);
+        if (candidates.length > 0) {
+          candidates.sort((a, b) => b.y - a.y);
+          destroyItem(candidates[0]);
+        }
+      } else {
+        if (lockedItem) {
+          if (lockedItem.text[lockedItem.typedIndex] === key) {
+            lockedItem.typedIndex++;
+            renderItemText(lockedItem);
+            if (lockedItem.typedIndex >= lockedItem.text.length) {
+              destroyItem(lockedItem);
+            }
+          }
+          return;
+        }
+
+        const candidates = activeItems.filter(item => item.text[0] === key);
+        if (candidates.length > 0) {
+          candidates.sort((a, b) => b.y - a.y);
+          lockedItem = candidates[0];
+          lockedItem.el.classList.add('active-target');
+          lockedItem.typedIndex = 1;
+          renderItemText(lockedItem);
+
+          if (lockedItem.typedIndex >= lockedItem.text.length) {
+            destroyItem(lockedItem);
+          }
+        }
+      }
+    });
+
+    function endGame(reason) {
+      isPlaying = false;
+      clearInterval(timerId);
+      cancelAnimationFrame(animationId);
+
+      const titleEl = document.getElementById('gameover-title');
+      const descEl = document.getElementById('gameover-desc');
+
+      if (reason === 'timeout') {
+        titleEl.textContent = '時間到！挑戰完成';
+        descEl.textContent = '60 秒計時結束，來看看你的打字成績！';
+      } else {
+        titleEl.textContent = '防線已被突破';
+        descEl.textContent = '累積掉落已達 10 個目標，再接再厲！';
+      }
+
+      document.getElementById('final-score').textContent = score;
+      document.getElementById('final-level').textContent = `Lv.${level}`;
+      document.getElementById('final-mode').textContent = currentMode === 'easy' ? '簡單版' : '困難版';
+      document.getElementById('gameover-overlay').classList.remove('hidden');
+    }
+  </script>
+</body>
+</html>
